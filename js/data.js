@@ -3,23 +3,23 @@
 // in the app and removed for speech and spelling games. One-syllable words and ё need no mark.
 
 const ALPHABET_GROUPS = [
-  { id: 'g1', read: [['ма+ма','mom','mamá'],['кот','cat','gato'],['там','there','allí'],['так','so, like this','así'],['а+том','atom','átomo']],
+  { id: 'g1', video: { en: 'Russian alphabet for beginners easy letters', es: 'alfabeto ruso para principiantes' }, read: [['ма+ма','mom','mamá'],['кот','cat','gato'],['там','there','allí'],['так','so, like this','así'],['а+том','atom','átomo']],
     title: { en: 'Familiar faces', es: 'Caras conocidas' },
     intro: { en: 'These look and sound like in English.', es: 'Se ven y suenan como en español.' },
     letters: ['А', 'К', 'М', 'О', 'Т'] },
-  { id: 'g2', read: [['рестора+н','restaurant','restaurante'],['метро+','metro','metro'],['сестра+','sister','hermana'],['сок','juice','zumo'],['у+хо','ear','oreja'],['нос','nose','nariz']],
+  { id: 'g2', video: { en: 'Russian alphabet false friends letters', es: 'alfabeto ruso letras falsos amigos' }, read: [['рестора+н','restaurant','restaurante'],['метро+','metro','metro'],['сестра+','sister','hermana'],['сок','juice','zumo'],['у+хо','ear','oreja'],['нос','nose','nariz']],
     title: { en: 'False friends', es: 'Falsos amigos' },
     intro: { en: 'They look Latin, but they sound different. Careful!', es: 'Parecen latinas, pero suenan distinto. ¡Cuidado!' },
     letters: ['В', 'Е', 'Н', 'Р', 'С', 'У', 'Х'] },
-  { id: 'g3', read: [['парк','park','parque'],['лимо+н','lemon','limón'],['до+ктор','doctor','médico'],['зонт','umbrella','paraguas'],['клуб','club','club'],['мой','my','mi']],
+  { id: 'g3', video: { en: 'Russian alphabet pronunciation Б Г Д З Л П', es: 'pronunciación alfabeto ruso Б Г Д З Л П' }, read: [['парк','park','parque'],['лимо+н','lemon','limón'],['до+ктор','doctor','médico'],['зонт','umbrella','paraguas'],['клуб','club','club'],['мой','my','mi']],
     title: { en: 'New shapes I', es: 'Formas nuevas I' },
     intro: { en: 'New shapes for sounds you already know.', es: 'Formas nuevas para sonidos que ya conoces.' },
     letters: ['Б', 'Г', 'Д', 'З', 'И', 'Й', 'Л', 'П'] },
-  { id: 'g4', read: [['ча+шка','cup','taza'],['шокола+д','chocolate','chocolate'],['э+то','this is','esto es'],['люблю+','I love','amo'],['цирк','circus','circo'],['ёлка','fir tree','abeto'],['щека+','cheek','mejilla']],
+  { id: 'g4', video: { en: 'Russian pronunciation Ж Ш Щ Ц Ч', es: 'pronunciación rusa Ж Ш Щ Ц Ч' }, read: [['ча+шка','cup','taza'],['шокола+д','chocolate','chocolate'],['э+то','this is','esto es'],['люблю+','I love','amo'],['цирк','circus','circo'],['ёлка','fir tree','abeto'],['щека+','cheek','mejilla']],
     title: { en: 'New shapes II', es: 'Formas nuevas II' },
     intro: { en: 'Hissing sounds and the "y-" vowels.', es: 'Sonidos silbantes y las vocales con "y-".' },
     letters: ['Ж', 'Ф', 'Ц', 'Ч', 'Ш', 'Щ', 'Э', 'Ю', 'Я', 'Ё'] },
-  { id: 'g5', read: [['ты','you (informal)','tú'],['фильм','film','película'],['день','day','día'],['семья+','family','familia'],['объе+кт','object','objeto']],
+  { id: 'g5', video: { en: 'Russian soft sign hard sign Ы pronunciation', es: 'ruso signo blando signo duro Ы pronunciación' }, read: [['ты','you (informal)','tú'],['фильм','film','película'],['день','day','día'],['семья+','family','familia'],['объе+кт','object','objeto']],
     title: { en: 'Signs and Ы', es: 'Signos y la Ы' },
     intro: { en: 'Two silent signs and one sound that doesn\'t exist in English or Spanish.', es: 'Dos signos mudos y un sonido que no existe en español.' },
     letters: ['Ы', 'Ъ', 'Ь'] },
@@ -64,7 +64,7 @@ const LETTERS = {
 
 // Each word: [russian, english, spanish]
 const UNITS = [
-  { id: 'u1', icon: '👋', title: { en: 'Greetings & basics', es: 'Saludos y lo básico' },
+  { id: 'u1', video: { en: 'Russian greetings for beginners', es: 'saludos en ruso para principiantes' }, icon: '👋', title: { en: 'Greetings & basics', es: 'Saludos y lo básico' },
     words: [
       ['приве+т', 'hi', 'hola'],
       ['здра+вствуйте', 'hello (formal)', 'hola (formal)'],
@@ -97,7 +97,7 @@ const UNITS = [
       ['повтори+те, пожа+луйста', 'please repeat', 'repita, por favor'],
       ['ме+дленнее, пожа+луйста', 'slower, please', 'más despacio, por favor'],
     ] },
-  { id: 'u2', icon: '🔢', title: { en: 'Numbers & prices', es: 'Números y precios' },
+  { id: 'u2', video: { en: 'Russian numbers for beginners', es: 'números en ruso para principiantes' }, icon: '🔢', title: { en: 'Numbers & prices', es: 'Números y precios' },
     words: [
       ['ноль', 'zero (0)', 'cero (0)'],
       ['оди+н', 'one (1)', 'uno (1)'],
@@ -134,3 +134,22 @@ const COMING_SOON = [
   { icon: '🧭', title: { en: 'Travel & directions', es: 'Viajes y direcciones' } },
   { icon: '🏠', title: { en: 'Daily life', es: 'Vida diaria' } },
 ];
+
+// Watch & listen. level: 'now' = from day one, 'soon' = after ~1 month, 'later' = after ~4 months
+const RESOURCES = [
+  { level: 'now', icon: '🎬', name: 'Comprehensible Russian', url: 'https://www.youtube.com/results?search_query=Comprehensible+Russian+zero+beginner',
+    desc: { en: 'Inna speaks only Russian, slowly, with drawings and gestures. Start with the Zero Beginner videos.', es: 'Inna habla solo en ruso, despacio, con dibujos y gestos. Empieza por los vídeos Zero Beginner.' } },
+  { level: 'now', icon: '🐻', name: 'Маша и Медведь', url: 'https://www.youtube.com/results?search_query=%D0%9C%D0%B0%D1%88%D0%B0+%D0%B8+%D0%9C%D0%B5%D0%B4%D0%B2%D0%B5%D0%B4%D1%8C',
+    desc: { en: 'Masha and the Bear, the original Russian cartoon. Short episodes with simple speech and lots of visual context.', es: 'Masha y el Oso en ruso original. Episodios cortos, habla sencilla y mucho contexto visual.' } },
+  { level: 'now', icon: '🔵', name: 'Смешарики', url: 'https://www.youtube.com/results?search_query=%D0%A1%D0%BC%D0%B5%D1%88%D0%B0%D1%80%D0%B8%D0%BA%D0%B8',
+    desc: { en: 'Smeshariki, a classic Russian cartoon loved by kids and adults. Clear, everyday Russian.', es: 'Smeshariki, dibujos rusos clásicos que gustan a niños y adultos. Ruso claro y cotidiano.' } },
+  { level: 'soon', icon: '🎧', name: 'Prosto. Russian podcast', url: 'https://podcasts.apple.com/us/podcast/prosto.-russian-podcast/id1678058764',
+    desc: { en: 'Short real-life stories for beginners and low-intermediate learners.', es: 'Historias cortas de la vida real para principiantes y nivel bajo-intermedio.' } },
+  { level: 'soon', icon: '🗣️', name: 'Easy Russian', url: 'https://easy-languages.org/easy-russian',
+    desc: { en: 'Street interviews and "Super Easy" episodes with Russian and English subtitles.', es: 'Entrevistas en la calle y episodios "Super Easy" con subtítulos en ruso e inglés.' } },
+  { level: 'later', icon: '🎙️', name: 'Russian with Max', url: 'https://www.youtube.com/russianwithmax',
+    desc: { en: 'A slow, comprehensible podcast and videos about culture and life, for A2–B1 learners. Transcripts on russianwithmax.com.', es: 'Podcast y vídeos lentos y comprensibles sobre cultura y vida, para nivel A2–B1. Transcripciones en russianwithmax.com.' } },
+  { level: 'later', icon: '🗺️', name: 'Refold: Russian resources', url: 'https://refold.la/resources/russian',
+    desc: { en: 'A big community list of Russian videos, podcasts and shows, sorted by difficulty.', es: 'Una gran lista de la comunidad con vídeos, podcasts y series en ruso, por dificultad.' } },
+];
+const ytSearch = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);

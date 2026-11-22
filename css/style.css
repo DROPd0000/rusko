@@ -203,3 +203,11 @@ input#nm.err { border-color: var(--red); }
 .tiles { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .tl { width: 50px; height: 54px; border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); font-size: 1.5rem; font-weight: 700; }
 .tl:disabled { opacity: .2; }
+
+/* Video links & resources */
+a.row, a.vlink { color: inherit; text-decoration: none; }
+.vlink { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 12px 14px; margin: 0 0 10px; box-shadow: var(--shadow); text-align: left; }
+.vlink > span:first-child { font-size: 1.5rem; }
+.vlink .grow { flex: 1; min-width: 0; }
+.result .vlink { margin-top: 14px; }
+.tabs button { font-size: .68rem; }

@@ -33,14 +33,14 @@ function render(html, acts = {}, tab = null) {
 }
 
 function nav(tab) {
-  const tabs = [['home', '🏠', 'tabHome'], ['course', '📚', 'tabCourse'], ['games', '🎲', 'tabGames'], ['me', '👤', 'tabMe']];
+  const tabs = [['home', '🏠', 'tabHome'], ['course', '📚', 'tabCourse'], ['games', '🎲', 'tabGames'], ['watch', '📺', 'tabWatch'], ['me', '👤', 'tabMe']];
   return `<nav class="tabs">${tabs.map(([id, ic, k]) =>
     `<button class="${id === tab ? 'on' : ''}" data-act="tab" data-tab="${id}"><span>${ic}</span>${t(k)}</button>`).join('')}</nav>`;
 }
 
 function go(tab) {
   returnTab = tab;
-  ({ home: Home, course: Course, games: Games, me: Me }[tab] || Home)();
+  ({ home: Home, course: Course, games: Games, watch: Watch, me: Me }[tab] || Home)();
 }
 
 const sessHead = pct => `<div class="sess-head"><button class="x" data-act="quit" aria-label="Close">✕</button><div class="bar"><i style="width:${Math.round(pct * 100)}%"></i></div></div>`;
@@ -66,6 +66,10 @@ function highlight(w, letter) {
   }
   return out;
 }
+
+const lessonById = id => ALPHABET_GROUPS.find(g => g.id === id) || UNITS.find(u => u.id === id);
+const videoLink = (lesson, label) => lesson && lesson.video
+  ? `<a class="vlink" href="${esc(ytSearch(L(lesson.video)))}" target="_blank" rel="noopener"><span>📺</span><span class="grow"><b>${esc(label)}</b><small>${label === L(lesson.title) ? '' : esc(L(lesson.title)) + ' · '}YouTube</small></span><span>↗</span></a>` : '';
 
 // ---------------- Profiles ----------------
 function Profiles() {
@@ -140,6 +144,7 @@ function Home() {
     <button class="session learn ${d.learn ? 'done' : ''}" data-act="learn" ${n ? '' : 'disabled'}>
       <span class="ico">☀️</span><span class="grow"><b>${t('learnSession')}</b><small>${esc(learnLabel)}</small></span><span class="chk">${d.learn ? '✓' : '›'}</span>
     </button>
+    ${videoLink(d.learn && P.lastLesson ? lessonById(P.lastLesson) : (n && (n.g || n.u)), t('videoToday'))}
     <button class="session review ${d.review ? 'done' : ''}" data-act="review">
       <span class="ico">🌙</span><span class="grow"><b>${t('reviewSession')}</b><small>${due} ${t('due')} · ${t('reviewSub')}</small></span><span class="chk">${d.review ? '✓' : '›'}</span>
     </button>
@@ -185,6 +190,7 @@ function UnitView(u) {
       ${left ? `<button class="btn primary" data-act="learn">${t('learnNew')} (${left})</button>` : ''}
       <button class="btn" data-act="practice">${t('practiceUnit')}</button>
     </div>
+    ${videoLink(u, t('watchVideo'))}
     <div class="list words">${pool.map(it => `<div class="row">
       <span class="dot ${P.cards[it.id] ? 'on' : ''}"></span>
       <span class="grow"><span class="ru-word">${ru(it.ru)}</span>${tr(it.ru)}<small>${esc(it[P.lang])}</small></span>${spk(it.ru)}</div>`).join('')}</div>`, {
@@ -255,8 +261,8 @@ function alphaQuiz(g) {
     onDone: (score, total) => {
       const pass = score / total >= 0.8;
       if (pass) { P.alpha[g.id] = true; g.letters.forEach(l => SRS.add(P, 'L:' + l)); }
-      markSession(P, 'learn');
-      Result({ emoji: pass ? '🎉' : '💪', title: pass ? t('lessonDone') : t('score'), text: pass ? t('groupPassed') : t('groupRetry'), score, total,
+      P.lastLesson = g.id; markSession(P, 'learn');
+      Result({ video: g, emoji: pass ? '🎉' : '💪', title: pass ? t('lessonDone') : t('score'), text: pass ? t('groupPassed') : t('groupRetry'), score, total,
         buttons: pass ? [[t('continue'), quit]] : [[t('retry'), () => alphaQuiz(g)], [t('close'), quit]] });
     },
   });
@@ -286,8 +292,8 @@ function WordLesson(u) {
         progressStart: 0.5,
         onDone: (score, total) => {
           items.forEach(it => SRS.add(P, it.id));
-          markSession(P, 'learn');
-          Result({ emoji: '🎉', title: t('lessonDone'), text: `+${items.length} ${t('words')}`, score, total, buttons: [[t('continue'), quit]] });
+          P.lastLesson = u.id; markSession(P, 'learn');
+          Result({ video: u, emoji: '🎉', title: t('lessonDone'), text: `+${items.length} ${t('words')}`, score, total, buttons: [[t('continue'), quit]] });
         },
       });
     }
@@ -347,7 +353,7 @@ function Quiz(qs, { onDone, requeue = false, progressStart = 0 }) {
   show();
 }
 
-function Result({ emoji, title, text = '', score, total, buttons }) {
+function Result({ emoji, title, text = '', score, total, buttons, video }) {
   view = 'session';
   const acts = {};
   buttons.forEach((b, k) => { acts['b' + k] = b[1]; });
@@ -356,6 +362,7 @@ function Result({ emoji, title, text = '', score, total, buttons }) {
       <h1>${esc(title)}</h1>
       ${score !== undefined ? `<div class="score">${score}/${total}</div>` : ''}
       ${text ? `<p>${esc(text)}</p>` : ''}
+      ${videoLink(video, t('watchVideo'))}
       ${buttons.map((b, k) => `<button class="btn ${k ? 'ghost' : 'primary'}" data-act="b${k}">${esc(b[0])}</button>`).join('')}
     </div>`, acts);
 }
@@ -541,6 +548,19 @@ function QuickQuiz() {
   const pool = gamePool();
   const items = sample(pool, 10);
   Quiz(items.map((it, k) => k % 2 ? mcRussian(it, pool) : mcMeaning(it, pool)), { onDone: (s, tot) => gameEnd(s, tot, QuickQuiz) });
+}
+
+// ---------------- Watch & listen ----------------
+function Watch() {
+  view = 'watch';
+  const levels = [['now', 'lvlNow'], ['soon', 'lvlSoon'], ['later', 'lvlLater']];
+  render(`<h1>${t('watchTitle')}</h1>
+    <p class="muted">${t('watchIntro')}</p>
+    ${levels.map(([lv, k]) => `<h3>${t(k)}</h3><div class="list">${RESOURCES.filter(r => r.level === lv).map(r => `
+      <a class="row" href="${esc(r.url)}" target="_blank" rel="noopener"><span class="badge">${r.icon}</span>
+        <span class="grow"><b>${esc(r.name)}</b><small>${esc(L(r.desc))}</small></span><span>↗</span></a>`).join('')}</div>`).join('')}
+    <h3>${t('videoToday')}</h3>
+    <div class="list">${[...ALPHABET_GROUPS, ...UNITS].map(x => videoLink(x, L(x.title))).join('')}</div>`, {}, 'watch');
 }
 
 // ---------------- Me / settings ----------------
