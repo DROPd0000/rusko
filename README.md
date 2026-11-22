@@ -15,6 +15,7 @@ There's no build step: plain HTML, CSS and JavaScript.
 | `js/core.js` | Storage, transliteration, speech, spaced repetition |
 | `js/app.js` | Screens, lessons and games |
 | `sw.js` | Offline support |
+| `api/sync.js` | Serverless function that stores progress for sync |
 | `manifest.webmanifest`, `icons/` | Home-screen app icon and name |
 
 ## Try it locally
@@ -42,6 +43,16 @@ Then open http://localhost:8000.
 
 Every push to `main` redeploys automatically.
 
+## Turn on sync between devices (one-time)
+
+Progress syncs through a small serverless function (`api/sync.js`) and a free Upstash Redis database:
+
+1. In your Vercel project, open the **Storage** tab, click **Create Database** (or **Browse Marketplace**), choose **Upstash → Redis**, and pick the free plan.
+2. Connect it to the `rusko` project. Vercel adds the connection settings for you.
+3. Under **Deployments**, redeploy the latest deployment so the function can see the new settings.
+
+In the app, **Me → Sync between devices** shows each profile's sync code. To get the same profile on another device, enter that code there, or on the "create profile" screen.
+
 ## Adding content
 
 - New words: add a unit to `UNITS` in `js/data.js`, using the same `[russian, english, spanish]` format.
@@ -50,5 +61,5 @@ Every push to `main` redeploys automatically.
 
 ## Notes
 
-- Progress is saved in each browser's local storage, so each phone keeps its own.
+- Progress is saved in the browser (so the app works offline) and synced to the cloud with the profile's sync code.
 - Audio uses the device's built-in Russian text-to-speech voice. If there's no sound, install a Russian voice in the phone's settings.

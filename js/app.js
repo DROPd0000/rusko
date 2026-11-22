@@ -82,7 +82,7 @@ function Profiles() {
       <span class="avatar">${esc(p.name.charAt(0).toUpperCase())}</span><span class="grow"><b>${esc(p.name)}</b></span>
       <span class="muted">${p.lang.toUpperCase()}</span><span>›</span></button>`).join('')}</div>
     <button class="btn ghost" data-act="new">+ ${t('addProfile')}</button>`, {
-    pick: el => { Store.use(el.dataset.id); P = Store.current(); go('home'); },
+    pick: el => { Store.use(el.dataset.id); P = Store.current(); go('home'); syncAndRefresh(); },
     new: () => NewProfile(true),
   });
 }
@@ -103,7 +103,26 @@ function NewProfile(canCancel) {
         <div class="seg"><button data-act="lang" data-l="en" class="${lang === 'en' ? 'on' : ''}">English</button><button data-act="lang" data-l="es" class="${lang === 'es' ? 'on' : ''}">Español</button></div>
         <button class="btn primary" data-act="create">${T('create')}</button>
         ${canCancel ? `<button class="btn ghost" data-act="cancel">${T('back')}</button>` : ''}
-      </div>`, {
+      </div>
+      ${Sync.enabled ? `<div class="card" style="margin-top:14px">
+        <b>${T('haveCode')}</b>
+        <input id="code" class="code-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-efgh-jkmn">
+        <div class="err-msg" id="cerr"></div>
+        <button class="btn" data-act="usecode">${T('useCode')}</button>
+      </div>` : ''}`, {
+      usecode: async el => {
+        const code = $('#code').value.trim().toLowerCase();
+        if (!code) return;
+        el.textContent = T('linking'); el.disabled = true;
+        try {
+          const remote = await Sync.fetchRemote(code);
+          if (!remote) throw new Error('nf');
+          P = Store.createFrom(remote, code); Sync.now(P); go('home');
+        } catch (e) {
+          el.textContent = T('useCode'); el.disabled = false;
+          $('#cerr').textContent = e.off ? T('syncOff') : T('codeNotFound');
+        }
+      },
       lang: el => { name = $('#nm').value; lang = el.dataset.l; draw(); },
       create: () => {
         const n = $('#nm').value.trim();
@@ -582,6 +601,20 @@ function Me() {
       <label class="switch"><input type="checkbox" id="trx" ${P.translit ? 'checked' : ''}><span><b>${t('showTranslit')}</b><small>${t('showTranslitSub')}</small></span></label>
     </div>
     ${voiceWarn()}
+    <h3>${t('sync')}</h3>
+    <div class="card">
+      <div class="sync-st" id="syncst">${syncText()}</div>
+      ${Sync.enabled ? `
+      <label class="lbl">${t('syncCode')}</label>
+      <div class="code-box">${esc(P.sync)}</div>
+      <small>${t('syncCodeSub')}</small>
+      <button class="btn" data-act="copy">📋 ${t('copy')}</button>
+      <label class="lbl" for="code">${t('linkTitle')}</label>
+      <small>${t('linkSub')}</small>
+      <input id="code" class="code-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-efgh-jkmn">
+      <div class="err-msg" id="cerr"></div>
+      <button class="btn" data-act="link">${t('link')}</button>` : ''}
+    </div>
     <button class="btn" data-act="switch">${t('switchProfile')}</button>
     <button class="btn danger" data-act="del">${t('deleteProfile')}</button>
     <p class="muted small center">${t('offlineNote')}</p>`, {
@@ -589,6 +622,23 @@ function Me() {
     rate: el => { P.rate = +el.dataset.r; Store.save(); Me(); say('Привет! Как дела?'); },
     test: () => say('Привет! Как дела?'),
     switch: () => Profiles(),
+    copy: async el => {
+      try { await navigator.clipboard.writeText(P.sync); el.textContent = '✓ ' + t('copied'); }
+      catch (e) { const r = document.createRange(); r.selectNodeContents($('.code-box')); getSelection().removeAllRanges(); getSelection().addRange(r); }
+    },
+    link: async el => {
+      const code = $('#code').value.trim().toLowerCase();
+      if (!code || code === P.sync) return;
+      el.textContent = t('linking'); el.disabled = true;
+      try {
+        const remote = await Sync.fetchRemote(code);
+        if (!remote) throw new Error('nf');
+        mergeProfile(P, remote); P.sync = code; Store.save(); await Sync.now(P); Me();
+      } catch (e) {
+        el.textContent = t('link'); el.disabled = false;
+        $('#cerr').textContent = e.off ? t('syncOff') : t('codeNotFound');
+      }
+    },
     del: el => {
       if (!armed) { armed = true; el.textContent = t('deleteConfirm'); return; }
       Store.remove(P.id); P = null; Profiles();
@@ -597,11 +647,25 @@ function Me() {
   $('#trx').addEventListener('change', e => { P.translit = e.target.checked; Store.save(); });
 }
 
+function syncText() {
+  if (!Sync.enabled) return `<small>${t('syncLocal')}</small>`;
+  const m = { ok: 'syncOk', syncing: 'syncSyncing', off: 'syncOff', offline: 'syncOffline', error: 'syncError' }[Sync.status];
+  return m ? `<span class="st-${Sync.status}">${t(m)}</span>` : '';
+}
+Sync.onchange = () => { const el = document.getElementById('syncst'); if (el) el.innerHTML = syncText(); };
+async function syncAndRefresh() {
+  if (!P) return;
+  const changed = await Sync.now(P);
+  if (changed && ['home', 'course', 'games', 'watch', 'me'].includes(view)) go(view);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAndRefresh(); });
+window.addEventListener('online', syncAndRefresh);
+
 // ---------------- Start ----------------
 Speech.onchange = () => { if (['home', 'games', 'me'].includes(view)) go(view); };
 Speech.init();
 P = Store.current();
-if (P) go('home'); else Profiles();
+if (P) { go('home'); syncAndRefresh(); } else Profiles();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));

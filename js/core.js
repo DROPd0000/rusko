@@ -27,6 +27,14 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const sample = (a, n) => shuffle(a).slice(0, n);
 const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+function newSyncCode() {
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint8Array(12));
+  let out = '';
+  r.forEach((b, i) => { out += a[b % a.length]; if (i === 3 || i === 7) out += '-'; });
+  return out;
+}
+
 // ---------- Items (everything that can become a flashcard) ----------
 const ITEMS = {};
 for (const g of ALPHABET_GROUPS) for (const L of g.letters) {
@@ -44,7 +52,15 @@ const Store = (() => {
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
   if (!db || typeof db !== 'object') db = { profiles: {}, current: null };
 
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage full or blocked */ } };
+  const save = (fromSync = false) => {
+    const cur = db.profiles[db.current];
+    if (cur && !fromSync) cur.updated = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage full or blocked */ }
+    if (cur && !fromSync && typeof Sync !== 'undefined') Sync.schedule(cur);
+  };
+  // Every profile gets a sync code (older profiles get one now).
+  for (const p of Object.values(db.profiles)) if (!p.sync) p.sync = newSyncCode();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
 
   return {
     save,
@@ -54,29 +70,34 @@ const Store = (() => {
     create(name, lang) {
       const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
       db.profiles[id] = { id, name, lang, created: Date.now(), rate: 0.9, translit: true,
-        streak: { count: 0, last: null }, days: {}, alpha: {}, cards: {} };
+        streak: { count: 0, last: null }, days: {}, alpha: {}, cards: {}, sync: newSyncCode(), updated: Date.now() };
       db.current = id; save();
+      return db.profiles[id];
+    },
+    createFrom(remote, code) {
+      const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      db.profiles[id] = { rate: 0.9, translit: true, streak: { count: 0, last: null }, days: {}, alpha: {}, cards: {}, ...remote, id, sync: code, created: remote.created || Date.now() };
+      db.current = id; save(true);
       return db.profiles[id];
     },
     remove(id) { delete db.profiles[id]; if (db.current === id) db.current = null; save(); },
   };
 })();
 
-// Mark today's session as done and update the streak.
+// Mark today's session as done.
 function markSession(p, kind) {
   const k = todayKey();
   p.days[k] = p.days[k] || {};
   p.days[k][kind] = true;
-  if (p.streak.last !== k) {
-    const y = todayKey(new Date(Date.now() - DAY));
-    p.streak.count = p.streak.last === y ? p.streak.count + 1 : 1;
-    p.streak.last = k;
-  }
   Store.save();
 }
+// Streak = consecutive days with any session, ending today (or yesterday, if today isn't done yet).
 function currentStreak(p) {
-  const y = todayKey(new Date(Date.now() - DAY));
-  return (p.streak.last === todayKey() || p.streak.last === y) ? p.streak.count : 0;
+  const d = new Date();
+  if (!p.days[todayKey(d)]) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (p.days[todayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
 }
 
 // ---------- Spaced repetition (simplified SM-2) ----------
@@ -128,5 +149,64 @@ const Speech = {
     if (this.voice) u.voice = this.voice;
     u.rate = rate || 0.85;
     speechSynthesis.speak(u);
+  },
+};
+
+// ---------- Cloud sync (works on the Vercel deployment) ----------
+function mergeProfile(a, b) {
+  const newer = (b.updated || 0) > (a.updated || 0) ? b : a;
+  for (const k of ['name', 'lang', 'rate', 'translit', 'lastLesson']) if (newer[k] !== undefined) a[k] = newer[k];
+  for (const [g, v] of Object.entries(b.alpha || {})) if (v) a.alpha[g] = true;
+  for (const [d, v] of Object.entries(b.days || {})) a.days[d] = { ...(a.days[d] || {}), ...v };
+  for (const [id, c] of Object.entries(b.cards || {})) {
+    const m = a.cards[id];
+    if (!m || (c.reps || 0) > (m.reps || 0) || ((c.reps || 0) === (m.reps || 0) && c.due > m.due)) a.cards[id] = c;
+  }
+  a.updated = Math.max(a.updated || 0, b.updated || 0);
+  return a;
+}
+const Sync = {
+  enabled: /^https?:$/.test(location.protocol) && !/claude|localhost|127\.0\.0\.1/.test(location.hostname),
+  status: 'idle', // idle | syncing | ok | off | offline | error
+  onchange: null,
+  timer: null,
+  busy: false,
+  set(st) { this.status = st; if (this.onchange) this.onchange(st); },
+  async api(code, method = 'GET', body) {
+    const r = await fetch('/api/sync?code=' + encodeURIComponent(code), {
+      method, cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status === 503) { const e = new Error('off'); e.off = true; throw e; }
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  },
+  fail(e) { this.set(e.off ? 'off' : (navigator.onLine === false ? 'offline' : 'error')); },
+  async fetchRemote(code) { return (await this.api(code)).data; },
+  schedule(p) {
+    if (!this.enabled || !p || !p.sync) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.now(p), 1500);
+  },
+  // Pull, merge, push. Returns true if the local profile changed.
+  async now(p) {
+    if (!this.enabled || !p || !p.sync || this.busy) return false;
+    this.busy = true; this.set('syncing');
+    let changed = false;
+    try {
+      const remote = await this.fetchRemote(p.sync);
+      if (remote) {
+        const before = JSON.stringify(p);
+        mergeProfile(p, remote);
+        changed = JSON.stringify(p) !== before;
+        Store.save(true);
+      }
+      const { id, ...data } = p;
+      await this.api(p.sync, 'PUT', data);
+      this.set('ok');
+    } catch (e) { this.fail(e); }
+    this.busy = false;
+    return changed;
   },
 };
