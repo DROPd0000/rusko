@@ -67,6 +67,18 @@ function highlight(w, letter) {
   return out;
 }
 
+// Word-ending patterns (units with `patterns`): find the one a word uses, and mark that ending.
+const patternOf = (u, w) => (u.patterns || []).filter(p => bare(w).endsWith(p.end)).sort((a, b) => b.end.length - a.end.length)[0];
+function markEnd(w, end) {
+  let n = 0, k = w.length;
+  while (k > 0 && n < end.length) { k--; if (w[k] !== '+') n++; }
+  return `${esc(ru(w.slice(0, k)))}<mark>${esc(ru(w.slice(k)))}</mark>`;
+}
+const ruP = (u, w) => { const p = patternOf(u, w); return p ? markEnd(w, p.end) : ru(w); };
+const patLine = p => `<span class="cyr-end">-${esc(p.end)}</span><span class="arrow">→</span><b>${esc(p[P.lang] || p.en)}</b>`;
+const patternTable = (ps, withNotes = true) => `<div class="patterns">${ps.map(p =>
+  `<div class="pat">${patLine(p)}${withNotes && p.note ? `<small>${esc(L(p.note))}</small>` : ''}</div>`).join('')}</div>`;
+
 const lessonById = id => ALPHABET_GROUPS.find(g => g.id === id) || UNITS.find(u => u.id === id);
 const videoLink = (lesson, label) => lesson && lesson.video
   ? `<a class="vlink" href="${esc(ytSearch(L(lesson.video)))}" target="_blank" rel="noopener"><span>📺</span><span class="grow"><b>${esc(label)}</b><small>${label === L(lesson.title) ? '' : esc(L(lesson.title)) + ' · '}YouTube</small></span><span>↗</span></a>` : '';
@@ -210,9 +222,10 @@ function UnitView(u) {
       <button class="btn" data-act="practice">${t('practiceUnit')}</button>
     </div>
     ${videoLink(u, t('watchVideo'))}
+    ${u.patterns ? `${u.intro ? `<p class="muted">${esc(L(u.intro))}</p>` : ''}<h3>${t('endings')}</h3>${patternTable(u.patterns)}<h3>${t('words')}</h3>` : ''}
     <div class="list words">${pool.map(it => `<div class="row">
       <span class="dot ${P.cards[it.id] ? 'on' : ''}"></span>
-      <span class="grow"><span class="ru-word">${ru(it.ru)}</span>${tr(it.ru)}<small>${esc(it[P.lang])}</small></span>${spk(it.ru)}</div>`).join('')}</div>`, {
+      <span class="grow"><span class="ru-word">${ruP(u, it.ru)}</span>${tr(it.ru)}<small>${esc(it[P.lang])}</small></span>${spk(it.ru)}</div>`).join('')}</div>`, {
     back: () => go('course'),
     learn: () => WordLesson(u),
     practice: () => {
@@ -303,8 +316,19 @@ function WordLesson(u) {
   const pool = u.words.map(wordItem);
   const items = pool.filter(it => !P.cards[it.id]).slice(0, 6);
   if (!items.length) return UnitView(u);
-  let i = 0;
+  // Pattern units open with the endings this lesson uses.
+  const used = (u.patterns || []).filter(p => items.some(it => patternOf(u, it.ru) === p));
+  let i = used.length ? -1 : 0;
   const show = () => {
+    if (i === -1) {
+      render(`${sessHead(0)}
+        <div class="center lesson-intro">
+          <div class="eyebrow">${esc(L(u.title))}</div><h1>${t('endingsTitle')}</h1><p>${t('endingsIntro')}</p>
+          ${patternTable(used)}
+        </div>
+        <button class="btn primary bottom" data-act="next">${t('start')}</button>`, { quit, next: () => { i++; show(); } });
+      return;
+    }
     if (i >= items.length) {
       return Quiz(shuffle(items.map(it => mcMeaning(it, pool))), {
         requeue: true,
@@ -317,12 +341,14 @@ function WordLesson(u) {
       });
     }
     const it = items[i];
+    const pat = patternOf(u, it.ru);
     render(`${sessHead(i / (items.length * 2))}
       <div class="word-card">
         <div class="eyebrow">${esc(L(u.title))} · ${i + 1}/${items.length}</div>
-        <div class="ru-word big">${ru(it.ru)}</div>
+        <div class="ru-word big">${ruP(u, it.ru)}</div>
         ${spk(it.ru)}${tr(it.ru)}
         <div class="mean big">${esc(it[P.lang])}</div>
+        ${pat ? `<div class="pat inline">${patLine(pat)}</div>` : ''}
       </div>
       <button class="btn primary bottom" data-act="next">${t('next')}</button>`, { quit, next: () => { i++; show(); } });
     say(it.ru);
