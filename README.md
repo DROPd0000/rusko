@@ -17,7 +17,8 @@ There's no build step: plain HTML, CSS and JavaScript.
 | `sw.js` | Offline support |
 | `api/sync.js` | Serverless function that stores progress for sync |
 | `lens/` | **RUSKO Lens**, a separate camera app (see below) |
-| `api/identify.js` | Serverless function for Lens's "Identify all" (asks Claude) |
+| `api/identify.js` | Serverless function for Lens's "Identify all" backup (asks Claude) |
+| `tools/lens_proxy.py` | Small helper you run on your Mac so Lens can use Ollama |
 | `package.json` | Lists the Claude SDK that `api/identify.js` uses |
 | `manifest.webmanifest`, `icons/` | Home-screen app icon and name |
 
@@ -62,10 +63,27 @@ Open `/lens/` (or **Watch → RUSKO Lens** in RUSKO) and add it to the home scre
 
 - **📷 Camera** or **🎞️ Video** (from your phone). Everyday objects get labels live, with the word in 🇷🇺 Russian, 🇬🇧 English and 🇪🇸 Spanish. Tap a word to hear it in its own language.
 - **⏸ Freeze** stops the picture so you can tap the words calmly.
-- **✨ Identify all** sends the current picture to Claude, which labels almost everything in it, not just the 80 objects the live labels know.
+- **✨ Identify all** sends the frozen picture to your Mac (free) or to Claude (backup), which label almost everything in it, not just the 80 objects the live labels know.
 - **⚙️ Settings**: which languages to show, how fast to speak, the passcode, and which voices are installed.
 
-Live labels run on the phone (TensorFlow.js COCO-SSD) and are free. Their words are in `lens/js/words.js`. "Identify all" costs about a cent or less per picture and needs a one-time setup:
+Live labels run on the phone (TensorFlow.js COCO-SSD) and are free. Their words are in `lens/js/words.js`.
+
+"Identify all" first tries **your Mac** (free), and if the Mac can't be reached it uses **Claude** as a backup (paid, if set up). You can switch which one it uses in ⚙️ Settings.
+
+### Free: "Identify all" on your Mac
+
+The Mac runs the free vision model Qwen2.5-VL in Ollama. The phone reaches it privately through Tailscale. The Mac has to be awake.
+
+1. Install [Ollama](https://ollama.com) and download the model: `ollama pull qwen2.5vl:7b`
+2. Start the Lens helper, which lets the phone talk to Ollama safely, and leave it running:
+   `python3 tools/lens_proxy.py`
+3. Install [Tailscale](https://tailscale.com) on the Mac and on the phone (free), and sign in with the same account on both. In the Tailscale admin console, under **DNS**, turn on **MagicDNS** and **HTTPS certificates**.
+4. On the Mac, run `tailscale serve --bg 11500`. It prints an address like `https://my-mac.tail1234.ts.net`.
+5. In Lens → ⚙️ Settings, choose **My Mac**, paste that address, and tap **Test connection**.
+
+### Backup: Claude (paid)
+
+About a cent or less per picture:
 
 1. Create an API key at https://platform.claude.com (this is separate from a claude.ai subscription, and you add API credit there).
 2. In the Vercel project, open **Settings → Environment Variables** and add:

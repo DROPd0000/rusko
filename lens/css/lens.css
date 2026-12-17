@@ -67,8 +67,10 @@ dialog h3:first-child { margin-top: 0; }
 dialog .check { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
 dialog .check input { width: 20px; height: 20px; }
 dialog input[type=range] { width: 100%; }
-dialog input[type=password] { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #3a3746; background: #111015; color: var(--ink); font: inherit; }
+dialog input[type=password], dialog input[type=url] { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #3a3746; background: #111015; color: var(--ink); font: inherit; }
 dialog .voice { margin: 4px 0; font-size: 14px; }
 dialog .voice.bad { color: var(--ru); }
 dialog .back { display: inline-block; margin-top: 14px; color: var(--en); }
 dialog .done { display: block; width: 100%; margin-top: 16px; padding: 12px; border-radius: 12px; background: var(--blue); font-weight: 700; }
+dialog .test-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; }
+dialog .test { padding: 8px 12px; border-radius: 10px; background: #2c2a36; }

@@ -21,6 +21,10 @@ const UI = {
     missing: 'missing: install it in the phone\'s settings (Accessibility → Spoken content / Text-to-speech)', ok: 'ready',
     back: '← Back to RUSKO', done: 'Done', tip: 'Tip: freeze the picture, then tap words calmly.',
     clear: 'Clear', found: n => `${n} things found`,
+    engine: '“Identify all” uses', engMac: '💻 My Mac (free)', engClaude: '✨ Claude', macUrl: 'Mac address (from Tailscale)',
+    test: 'Test connection', testOk: 'Connected ✓', testNoModel: 'Connected, but the model isn\'t downloaded on the Mac', testFail: 'Can\'t reach the Mac',
+    passBackup: 'Claude passcode (backup when the Mac is off)', needSetup: 'Set up “Identify all” in Settings: your Mac\'s address or the Claude passcode.',
+    askingMac: 'Your Mac is looking…', macDown: 'Mac not reachable, so Claude was used.', macErr: 'Couldn\'t reach your Mac. Is it awake, with Ollama and Tailscale on?',
   },
   es: {
     intro: 'Apunta la cámara a las cosas, o pon un vídeo, y verás sus nombres en ruso, inglés y español. Toca una palabra para oírla.',
@@ -34,13 +38,17 @@ const UI = {
     missing: 'falta: instálala en los ajustes del móvil (Accesibilidad → Contenido leído / Texto a voz)', ok: 'lista',
     back: '← Volver a RUSKO', done: 'Hecho', tip: 'Consejo: pausa la imagen y toca las palabras con calma.',
     clear: 'Borrar', found: n => `${n} cosas encontradas`,
+    engine: '“Identificar todo” usa', engMac: '💻 Mi Mac (gratis)', engClaude: '✨ Claude', macUrl: 'Dirección del Mac (de Tailscale)',
+    test: 'Probar conexión', testOk: 'Conectado ✓', testNoModel: 'Conectado, pero el modelo no está descargado en el Mac', testFail: 'No se puede conectar con el Mac',
+    passBackup: 'Clave de Claude (respaldo cuando el Mac está apagado)', needSetup: 'Configura “Identificar todo” en Ajustes: la dirección de tu Mac o la clave de Claude.',
+    askingMac: 'Tu Mac está mirando…', macDown: 'El Mac no responde, así que se usó Claude.', macErr: 'No se pudo conectar con tu Mac. ¿Está despierto, con Ollama y Tailscale encendidos?',
   },
 };
 const T = UI[/^es/i.test(navigator.language || '') ? 'es' : 'en'];
 const LANG_NAME = { en: { ru: 'Russian', en: 'English', es: 'Spanish' }, es: { ru: 'Ruso', en: 'Inglés', es: 'Español' } }[T === UI.es ? 'es' : 'en'];
 
 // ---------- Settings ----------
-const S = Object.assign({ show: { ru: true, en: true, es: true }, rate: 0.9, pass: '' },
+const S = Object.assign({ show: { ru: true, en: true, es: true }, rate: 0.9, pass: '', engine: 'mac', macUrl: '' },
   JSON.parse(localStorage.getItem('lens.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('lens.settings', JSON.stringify(S));
 
@@ -198,46 +206,71 @@ function toggleFreeze() {
   if (video.paused) { clearAi(); video.play().catch(() => {}); } else video.pause();
 }
 
-// ---------- Identify everything (Claude) ----------
+// ---------- Identify everything (your Mac, with Claude as backup) ----------
 function clearAi() {
   for (const a of aiObjs) a.el.remove(); aiObjs = [];
   for (const t of tracks) t.el.hidden = false;
   $('#clear').hidden = true;
 }
-async function identify() {
-  if (!mode || video.readyState < 2) return toast(T.noFrame);
-  if (!S.pass) { openSettings(); return toast(T.needPass, 5000); }
-  if (!navigator.onLine) return toast(T.offline);
-  video.pause();
-  const vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, AI_MAX_EDGE / Math.max(vw, vh));
-  const cw = Math.round(vw * k), ch = Math.round(vh * k);
+// Grab the current frame as a JPEG of cw x ch pixels.
+function capture(cw, ch) {
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   c.getContext('2d').drawImage(video, 0, 0, cw, ch);
-  const image = c.toDataURL('image/jpeg', 0.85).split(',')[1];
-
-  const btn = $('#identify'); btn.disabled = true; setStatus(T.asking);
+  return { image: c.toDataURL('image/jpeg', 0.85).split(',')[1], cw, ch };
+}
+const fitEdge = (max) => { const vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, max / Math.max(vw, vh)); return [Math.round(vw * k), Math.round(vh * k)]; };
+async function askClaude() {
+  const { image, cw, ch } = capture(...fitEdge(AI_MAX_EDGE));
+  const r = await fetch('/api/identify', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Lens-Pass': S.pass },
+    body: JSON.stringify({ image, width: cw, height: ch }) });
+  if (r.status === 401) throw new Error(T.badPass);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || T.aiErr);
+  return { objects: j.objects || [], cw, ch };
+}
+async function identify() {
+  if (!mode || video.readyState < 2) return toast(T.noFrame);
+  const useMac = S.engine === 'mac' && S.macUrl, canClaude = !!S.pass;
+  if (!useMac && !canClaude) { openSettings(); return toast(T.needSetup, 5000); }
+  video.pause();
+  const btn = $('#identify'); btn.disabled = true;
+  let result = null, note = '';
   try {
-    const r = await fetch('/api/identify', { method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Lens-Pass': S.pass },
-      body: JSON.stringify({ image, width: cw, height: ch }) });
-    if (r.status === 401) { toast(T.badPass, 5000); return; }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.message || T.aiErr, 5000); return; }
-    clearAi();
-    for (const t of tracks) t.el.hidden = true;
-    const sx = vw / cw, sy = vh / ch;
-    for (const o of j.objects || []) {
-      const [x1, y1, x2, y2] = o.box.map(Number);
-      const box = [x1 * sx, y1 * sy, Math.max(4, (x2 - x1) * sx), Math.max(4, (y2 - y1) * sy)];
-      const words = { ru: o.ru, en: o.en, es: o.es };
-      aiObjs.push({ words, box, el: makeObj(words, 'ai') });
+    if (useMac) {
+      setStatus(T.askingMac);
+      try {
+        const { image, cw, ch } = capture(...qwenSize(video.videoWidth, video.videoHeight));
+        result = { objects: await askMac(S.macUrl, image, cw, ch), cw, ch };
+      } catch (e) {
+        console.warn('mac', e);
+        if (!canClaude) throw new Error(T.macErr);
+        note = T.macDown;
+      }
     }
-    renderAll();
-    $('#clear').hidden = !aiObjs.length;
-    toast(aiObjs.length ? `${T.found(aiObjs.length)} · ${T.tip}` : T.none, 4000);
+    if (!result) {
+      if (!navigator.onLine) throw new Error(T.offline);
+      setStatus(T.asking);
+      result = await askClaude();
+    }
+    showAi(result);
+    toast([note, aiObjs.length ? `${T.found(aiObjs.length)} · ${T.tip}` : T.none].filter(Boolean).join(' '), 5000);
   } catch (e) {
-    console.warn(e); toast(T.aiErr, 5000);
+    console.warn(e); toast(e.message && !/fetch|network|abort/i.test(e.message) ? e.message : T.aiErr, 6000);
   } finally { btn.disabled = false; setStatus(''); }
+}
+function showAi({ objects, cw, ch }) {
+  clearAi();
+  for (const t of tracks) t.el.hidden = true;
+  const sx = video.videoWidth / cw, sy = video.videoHeight / ch;
+  for (const o of objects) {
+    const [x1, y1, x2, y2] = o.box.map(Number);
+    const box = [x1 * sx, y1 * sy, Math.max(4, (x2 - x1) * sx), Math.max(4, (y2 - y1) * sy)];
+    const words = { ru: o.ru, en: o.en, es: o.es };
+    aiObjs.push({ words, box, el: makeObj(words, 'ai') });
+  }
+  renderAll();
+  $('#clear').hidden = !aiObjs.length;
 }
 
 // ---------- Settings sheet ----------
@@ -254,7 +287,25 @@ function openSettings() {
   const rate = el('input'); Object.assign(rate, { type: 'range', min: 0.5, max: 1.2, step: 0.05, value: S.rate });
   rate.onchange = () => { S.rate = +rate.value; saveSettings(); Speech.say('приве+т', 'ru', S.rate); };
   body.append(rate);
-  body.append(el('h3', '', T.pass));
+  body.append(el('h3', '', T.engine));
+  for (const [v, label] of [['mac', T.engMac], ['claude', T.engClaude]]) {
+    const lab = el('label', 'check'), rb = el('input'); Object.assign(rb, { type: 'radio', name: 'engine', checked: S.engine === v });
+    rb.onchange = () => { S.engine = v; saveSettings(); };
+    lab.append(rb, el('span', '', label)); body.append(lab);
+  }
+  body.append(el('h3', '', T.macUrl));
+  const url = el('input'); Object.assign(url, { type: 'url', value: S.macUrl, placeholder: 'https://my-mac.tail1234.ts.net', autocomplete: 'off' });
+  url.onchange = () => { S.macUrl = url.value.trim(); saveSettings(); };
+  const test = el('button', 'test', T.test), res = el('span', 'test-res');
+  test.type = 'button';
+  test.onclick = async () => {
+    S.macUrl = url.value.trim(); saveSettings(); res.textContent = '…';
+    try { res.textContent = (await macPing(S.macUrl)) ? T.testOk : T.testNoModel; }
+    catch (e) { console.warn(e); res.textContent = T.testFail; }
+  };
+  const row = el('div', 'test-row'); row.append(test, res);
+  body.append(url, row);
+  body.append(el('h3', '', T.passBackup));
   const pass = el('input'); Object.assign(pass, { type: 'password', value: S.pass, autocomplete: 'off' });
   pass.onchange = () => { S.pass = pass.value.trim(); saveSettings(); };
   body.append(pass);
