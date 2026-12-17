@@ -16,6 +16,9 @@ There's no build step: plain HTML, CSS and JavaScript.
 | `js/app.js` | Screens, lessons and games |
 | `sw.js` | Offline support |
 | `api/sync.js` | Serverless function that stores progress for sync |
+| `lens/` | **RUSKO Lens**, a separate camera app (see below) |
+| `api/identify.js` | Serverless function for Lens's "Identify all" (asks Claude) |
+| `package.json` | Lists the Claude SDK that `api/identify.js` uses |
 | `manifest.webmanifest`, `icons/` | Home-screen app icon and name |
 
 ## Try it locally
@@ -52,6 +55,25 @@ Progress syncs through a small serverless function (`api/sync.js`) and a free Up
 3. Under **Deployments**, redeploy the latest deployment so the function can see the new settings.
 
 In the app, **Me → Sync between devices** shows each profile's sync code. To get the same profile on another device, enter that code there, or on the "create profile" screen.
+
+## RUSKO Lens (camera app)
+
+Open `/lens/` (or **Watch → RUSKO Lens** in RUSKO) and add it to the home screen as its own app.
+
+- **📷 Camera** or **🎞️ Video** (from your phone). Everyday objects get labels live, with the word in 🇷🇺 Russian, 🇬🇧 English and 🇪🇸 Spanish. Tap a word to hear it in its own language.
+- **⏸ Freeze** stops the picture so you can tap the words calmly.
+- **✨ Identify all** sends the current picture to Claude, which labels almost everything in it, not just the 80 objects the live labels know.
+- **⚙️ Settings**: which languages to show, how fast to speak, the passcode, and which voices are installed.
+
+Live labels run on the phone (TensorFlow.js COCO-SSD) and are free. Their words are in `lens/js/words.js`. "Identify all" costs about a cent or less per picture and needs a one-time setup:
+
+1. Create an API key at https://platform.claude.com (this is separate from a claude.ai subscription, and you add API credit there).
+2. In the Vercel project, open **Settings → Environment Variables** and add:
+   - `ANTHROPIC_API_KEY`: the key
+   - `LENS_PASSCODE`: any word you choose. Without it, anyone who found the URL could spend your credit.
+3. Redeploy, then type the same passcode into Lens's ⚙️ Settings once on each phone.
+
+The camera only works over https (the Vercel URL) or on `localhost`. After changing Lens files, bump `VERSION` in `lens/sw.js`.
 
 ## Adding content
 

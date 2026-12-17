@@ -601,6 +601,8 @@ function Watch() {
   const levels = [['now', 'lvlNow'], ['soon', 'lvlSoon'], ['later', 'lvlLater']];
   render(`<h1>${t('watchTitle')}</h1>
     <p class="muted">${t('watchIntro')}</p>
+    <div class="list"><a class="row" href="lens/"><span class="badge">📷</span>
+      <span class="grow"><b>${t('lensTitle')}</b><small>${t('lensDesc')}</small></span><span>›</span></a></div>
     ${levels.map(([lv, k]) => `<h3>${t(k)}</h3><div class="list">${RESOURCES.filter(r => r.level === lv).map(r => `
       <a class="row" href="${esc(r.url)}" target="_blank" rel="noopener"><span class="badge">${r.icon}</span>
         <span class="grow"><b>${esc(r.name)}</b><small>${esc(L(r.desc))}</small></span><span>↗</span></a>`).join('')}</div>`).join('')}
