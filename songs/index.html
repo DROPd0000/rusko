@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RUSKO · Songs</title>
+<meta name="description" content="Listen to Russian songs with synced Cyrillic lyrics, pronunciation in Latin letters and Spanish or English translation.">
+<meta name="theme-color" content="#2b4bd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RUSKO">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<style>
+:root{color-scheme:light dark;--bg:#f6f3ee;--panel:#ffffff;--line:#e6e0d8;--ink:#1d1b22;--dim:#6f6a78;--lat:#b4530a;--acc:#2b4bd8;--tr:#1f7a55;
+  --pt:env(safe-area-inset-top,0px);--pb:env(safe-area-inset-bottom,0px);--px:max(16px,env(safe-area-inset-left,0px))}
+@media (prefers-color-scheme:dark){:root{--bg:#15141a;--panel:#201f27;--line:#33303d;--ink:#f1eef6;--dim:#a39dae;--lat:#ffb35c;--acc:#7b93ff;--tr:#8fd6bd}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--lat);outline-offset:2px}
+[hidden]{display:none!important}
+
+header{padding:calc(var(--pt) + 10px) var(--px) 10px;display:flex;gap:10px;align-items:center;background:var(--bg)}
+.logo{font-weight:800;font-size:15px;color:var(--acc);flex:none;text-decoration:none;min-height:44px;display:flex;align-items:center}
+form.go{flex:1;display:flex;background:var(--panel);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+form.go input{flex:1;background:none;border:0;padding:0 12px;height:44px;font-size:16px;outline:none}
+form.go button{padding:0 14px;font-weight:800;color:var(--acc)}
+
+#stage{background:#000;flex:none;display:flex;justify-content:center;transition:height .25s}
+#stage .frame{height:100%;aspect-ratio:16/9;max-width:100%}
+#stage iframe{width:100%;height:100%;display:block;border:0}
+body.big #stage{height:min(56.25vw,34vh)}
+body.mini #stage{height:min(30vw,16vh)}
+body.audio #stage{height:1px;opacity:.01}
+
+.bar{padding:10px var(--px) 8px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+.song{display:flex;align-items:baseline;gap:8px}
+.song b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.song button{font-size:13px;color:var(--dim);text-decoration:underline;flex:none;min-height:32px}
+.ctrls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;background:var(--panel);border-radius:10px;padding:3px}
+.seg button,.chip{min-height:36px;padding:0 11px;border-radius:8px;font-size:14px;font-weight:600;color:var(--dim)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.chip{background:var(--panel)}
+.chip.on{color:var(--ink);box-shadow:inset 0 0 0 1px var(--dim)}
+.sync{display:flex;align-items:center;background:var(--panel);border-radius:10px}
+.sync button{min-width:36px;min-height:36px;font-weight:800}
+.sync span{font-size:13px;color:var(--dim);min-width:52px;text-align:center}
+#status{font-size:13px;color:var(--lat)}
+#status:empty{display:none}
+
+#lyrics{flex:1;overflow-y:auto;padding:6vh var(--px) calc(40vh + var(--pb));scroll-behavior:smooth;overscroll-behavior:contain}
+.line{padding:12px 12px;margin:0 -12px;border-radius:14px;opacity:.38;transition:opacity .25s,background .25s;cursor:pointer}
+.line.past{opacity:.24}
+.line.on{opacity:1;background:var(--panel)}
+.plain .line{opacity:.9}
+.ru{font-size:22px;font-weight:800;line-height:1.25}
+.ru .w{border-radius:4px}
+.ru .w:active{background:var(--line)}
+.lat{font-size:17px;color:var(--lat);margin-top:3px}
+.tr{font-size:16px;color:var(--tr);margin-top:3px}
+.tr:empty{display:none}
+body.nolat .lat,body.notr .tr{display:none}
+.hint{font-size:13px;color:var(--dim);text-align:center;margin-top:24px}
+
+#home{flex:1;overflow-y:auto;padding:12px var(--px) calc(24px + var(--pb))}
+.hero{font-weight:800;font-size:clamp(30px,9vw,44px);line-height:1.05;margin:10px 0 18px}
+.hero span{color:var(--acc)}
+.demo{background:var(--panel);border-radius:18px;padding:16px 18px;margin-bottom:22px}
+.demo .ru{font-size:26px}
+.steps{display:grid;gap:10px;margin:0 0 26px;padding:0;list-style:none;counter-reset:s}
+.steps li{display:flex;gap:12px;align-items:flex-start;color:#d4d0e2}
+.steps li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:800;display:grid;place-items:center;font-size:14px}
+h2{font-size:14px;color:var(--dim);font-weight:600;margin:0 0 8px}
+.recent button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);min-height:44px}
+.recent small{color:var(--dim)}
+
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-radius:22px 22px 0 0;padding:14px var(--px) calc(18px + var(--pb));max-height:78vh;overflow-y:auto;box-shadow:0 -10px 40px #0004;z-index:5}
+.sheet .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.sheet .top b{font-size:28px}
+.sheet .top .x{min-width:44px;min-height:44px;font-size:22px;color:var(--dim)}
+.letters{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.let{background:var(--bg);border-radius:14px;padding:10px;text-align:center}
+.let .c{font-size:34px;font-weight:800;line-height:1.1}
+.let .l{color:var(--lat);font-weight:800}
+.let .h{font-size:12px;color:var(--dim);line-height:1.3;margin-top:4px}
+.let .trap{display:inline-block;margin-top:5px;font-size:11px;font-weight:800;color:var(--bg);background:var(--acc);border-radius:6px;padding:1px 6px}
+.speak{margin-top:12px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:800}
+.results button{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);min-height:44px}
+.results small{color:var(--dim)}
+.results .tag{color:var(--tr);font-size:12px;font-weight:800;margin-left:6px}
+form.find{display:flex;gap:8px;margin-bottom:8px}
+form.find input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:12px;height:44px;padding:0 12px;font-size:16px}
+form.find button{padding:0 14px;border-radius:12px;background:var(--acc);color:var(--bg);font-weight:800}
+.manual textarea{width:100%;min-height:140px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:16px/1.4 system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){#lyrics{scroll-behavior:auto}.line,#stage{transition:none}}
+</style>
+</head>
+<body class="big">
+
+<header>
+  <a class="logo" href="../">← RUSKO</a>
+  <form class="go" id="go">
+    <input id="url" type="url" inputmode="url" placeholder="Paste a YouTube link" autocomplete="off" aria-label="YouTube link">
+    <button type="submit">Play</button>
+  </form>
+</header>
+
+<main id="home">
+  <h1 class="hero">Songs 🎵</h1>
+  <div class="demo">
+    <div class="ru">Привет, как дела?</div>
+    <div class="lat" id="demoLat">Privet, kak dela?</div>
+    <div class="tr" id="demoTr">Hola, ¿cómo estás?</div>
+  </div>
+  <ol class="steps">
+    <li><span>In YouTube or YouTube Music, open a Russian song and tap <b>Share → Copy link</b>.</span></li>
+    <li><span>Paste it above and tap <b>Play</b>. The lyrics are found and synced on their own.</span></li>
+    <li><span>Tap any line to jump there. Tap any Russian word to see its letters one by one.</span></li>
+  </ol>
+  <section id="recentWrap" hidden>
+    <h2>Recent songs</h2>
+    <div class="recent" id="recent"></div>
+  </section>
+</main>
+
+<section id="player" hidden style="display:flex;flex-direction:column;flex:1;min-height:0">
+  <div id="stage"><div class="frame"><div id="yt"></div></div></div>
+  <div class="bar">
+    <div class="song"><button id="homeBtn" type="button" aria-label="All songs" style="text-decoration:none;font-size:18px;min-width:32px">☰</button><b id="title">…</b><button id="changeBtn" type="button">Wrong lyrics?</button></div>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Translation language">
+        <button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button>
+      </div>
+      <button type="button" class="chip" id="latBtn" aria-pressed="true">Abc</button>
+      <button type="button" class="chip" id="trBtn" aria-pressed="true">Translation</button>
+      <div class="sync" title="Lyrics lag behind the singing? Tap +. Too early? Tap −.">
+        <button type="button" id="earlier" aria-label="Show lyrics later">−</button>
+        <span id="offset">sync 0s</span>
+        <button type="button" id="later" aria-label="Show lyrics sooner">+</button>
+      </div>
+      <button type="button" class="chip" id="vidBtn">Video</button>
+    </div>
+    <div id="status"></div>
+  </div>
+  <div id="lyrics"></div>
+</section>
+
+<div class="sheet" id="sheet" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

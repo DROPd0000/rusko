@@ -63,3 +63,12 @@ In the app, **Me → Sync between devices** shows each profile's sync code. To g
 
 - Progress is saved in the browser (so the app works offline) and synced to the cloud with the profile's sync code.
 - Audio uses the device's built-in Russian text-to-speech voice. If there's no sound, install a Russian voice in the phone's settings.
+
+## Songs (🎵 tab)
+
+Listen to Russian songs with synced lyrics: Cyrillic, how it sounds in Latin letters, and the Spanish or English meaning. It lives in `songs/`.
+
+- Paste a YouTube or YouTube Music link (Share → Copy link). Lyrics come from LRCLIB (lrclib.net) and scroll with the song.
+- Tap a line to jump to it; tap a word to see its letters one by one. The − / + buttons fix the timing if the lyrics run early or late.
+- On Android, once RUSKO is installed, you can share a song from YouTube Music straight to RUSKO.
+- Translations use the free MyMemory service by default. For much better ones, add `ANTHROPIC_API_KEY` in Vercel → Settings → Environment Variables and redeploy (`api/translate.js` uses it). Each song is translated once per language and saved on the phone.

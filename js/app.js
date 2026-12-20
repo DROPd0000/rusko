@@ -33,12 +33,13 @@ function render(html, acts = {}, tab = null) {
 }
 
 function nav(tab) {
-  const tabs = [['home', '🏠', 'tabHome'], ['course', '📚', 'tabCourse'], ['games', '🎲', 'tabGames'], ['watch', '📺', 'tabWatch'], ['me', '👤', 'tabMe']];
+  const tabs = [['home', '🏠', 'tabHome'], ['course', '📚', 'tabCourse'], ['games', '🎲', 'tabGames'], ['watch', '📺', 'tabWatch'], ['songs', '🎵', 'tabSongs'], ['me', '👤', 'tabMe']];
   return `<nav class="tabs">${tabs.map(([id, ic, k]) =>
     `<button class="${id === tab ? 'on' : ''}" data-act="tab" data-tab="${id}"><span>${ic}</span>${t(k)}</button>`).join('')}</nav>`;
 }
 
 function go(tab) {
+  if (tab === 'songs') { location.href = 'songs/'; return; }
   returnTab = tab;
   ({ home: Home, course: Course, games: Games, watch: Watch, me: Me }[tab] || Home)();
 }
