@@ -17,7 +17,7 @@ const UI = {
     noFrame: 'Start the camera or a video first.', asking: 'Looking at everything…', none: 'Nothing recognised. Try another angle.',
     needPass: 'Enter the passcode in Settings to use “Identify all”.', badPass: 'Wrong passcode. Check it in Settings.',
     aiErr: 'Couldn\'t identify right now. Try again in a moment.', offline: 'You\'re offline.',
-    show: 'Show these languages', speed: 'Speaking speed', pass: 'Passcode for “Identify all”', voices: 'Voices on this device',
+    show: 'Show these languages', say: 'Written pronunciation (sabáka)', speed: 'Speaking speed', pass: 'Passcode for “Identify all”', voices: 'Voices on this device',
     missing: 'missing: install it in the phone\'s settings (Accessibility → Spoken content / Text-to-speech)', ok: 'ready',
     back: '← Back to RUSKO', done: 'Done', tip: 'Tip: freeze the picture, then tap words calmly.',
     clear: 'Clear', found: n => `${n} things found`,
@@ -34,7 +34,7 @@ const UI = {
     noFrame: 'Primero abre la cámara o un vídeo.', asking: 'Mirando todo…', none: 'No reconozco nada. Prueba otro ángulo.',
     needPass: 'Escribe la clave en Ajustes para usar “Identificar todo”.', badPass: 'Clave incorrecta. Revísala en Ajustes.',
     aiErr: 'Ahora no se pudo identificar. Inténtalo de nuevo en un momento.', offline: 'Sin conexión.',
-    show: 'Mostrar estos idiomas', speed: 'Velocidad de voz', pass: 'Clave para “Identificar todo”', voices: 'Voces en este dispositivo',
+    show: 'Mostrar estos idiomas', say: 'Pronunciación escrita (sabáka)', speed: 'Velocidad de voz', pass: 'Clave para “Identificar todo”', voices: 'Voces en este dispositivo',
     missing: 'falta: instálala en los ajustes del móvil (Accesibilidad → Contenido leído / Texto a voz)', ok: 'lista',
     back: '← Volver a RUSKO', done: 'Hecho', tip: 'Consejo: pausa la imagen y toca las palabras con calma.',
     clear: 'Borrar', found: n => `${n} cosas encontradas`,
@@ -48,7 +48,7 @@ const T = UI[/^es/i.test(navigator.language || '') ? 'es' : 'en'];
 const LANG_NAME = { en: { ru: 'Russian', en: 'English', es: 'Spanish' }, es: { ru: 'Ruso', en: 'Inglés', es: 'Español' } }[T === UI.es ? 'es' : 'en'];
 
 // ---------- Settings ----------
-const S = Object.assign({ show: { ru: true, en: true, es: true }, rate: 0.9, pass: '', engine: 'mac', macUrl: '' },
+const S = Object.assign({ show: { ru: true, en: true, es: true }, say: true, rate: 0.9, pass: '', engine: 'mac', macUrl: '' },
   JSON.parse(localStorage.getItem('lens.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('lens.settings', JSON.stringify(S));
 
@@ -80,7 +80,9 @@ function makeTag(words) {
     if (!S.show[l] || !words[l]) continue;
     const b = el('button', 'w w-' + l);
     b.type = 'button';
-    b.append(el('span', 'flag', FLAG[l]), el('span', 'txt', l === 'ru' ? stressed(words[l]) : words[l]));
+    const txt = el('span', 'txt', l === 'ru' ? stressed(words[l]) : words[l]);
+    if (l === 'ru' && S.say) txt.append(el('small', 'say', pronounce(words.ru)));
+    b.append(el('span', 'flag', FLAG[l]), txt);
     b.addEventListener('click', e => {
       e.stopPropagation();
       Speech.say(words[l], l, S.rate);
@@ -283,6 +285,9 @@ function openSettings() {
     cb.onchange = () => { S.show[l] = cb.checked; saveSettings(); rebuildTags(); };
     lab.append(cb, el('span', '', `${FLAG[l]} ${LANG_NAME[l]}`)); body.append(lab);
   }
+  const sayLab = el('label', 'check'), sayCb = el('input'); sayCb.type = 'checkbox'; sayCb.checked = S.say;
+  sayCb.onchange = () => { S.say = sayCb.checked; saveSettings(); rebuildTags(); };
+  sayLab.append(sayCb, el('span', '', '🗣 ' + T.say)); body.append(sayLab);
   body.append(el('h3', '', T.speed));
   const rate = el('input'); Object.assign(rate, { type: 'range', min: 0.5, max: 1.2, step: 0.05, value: S.rate });
   rate.onchange = () => { S.rate = +rate.value; saveSettings(); Speech.say('приве+т', 'ru', S.rate); };

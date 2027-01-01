@@ -61,7 +61,7 @@ In the app, **Me → Sync between devices** shows each profile's sync code. To g
 
 Open `/lens/` (or **Watch → RUSKO Lens** in RUSKO) and add it to the home screen as its own app.
 
-- **📷 Camera** or **🎞️ Video** (from your phone). Everyday objects get labels live, with the word in 🇷🇺 Russian, 🇬🇧 English and 🇪🇸 Spanish. Tap a word to hear it in its own language.
+- **📷 Camera** or **🎞️ Video** (from your phone). Everyday objects get labels live, with the word in 🇷🇺 Russian, 🇬🇧 English and 🇪🇸 Spanish. Tap a word to hear it in its own language. Under the Russian word is how it sounds in Latin letters (соба́ка → *sabáka*).
 - **⏸ Freeze** stops the picture so you can tap the words calmly.
 - **✨ Identify all** sends the frozen picture to your Mac (free) or to Claude (backup), which label almost everything in it, not just the 80 objects the live labels know.
 - **⚙️ Settings**: which languages to show, how fast to speak, the passcode, and which voices are installed.

@@ -30,6 +30,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .w:active, .w.on { background: rgba(255,255,255,.16); }
 .w .flag { font-size: 14px; }
 .w-ru .txt { color: var(--ru); font-weight: 700; font-size: 17px; }
+.w-ru .say { display: block; color: var(--ink); font-weight: 500; font-size: 14px; line-height: 1.2; }
 .w-en .txt { color: var(--en); }
 .w-es .txt { color: var(--es); }
 .w.on .txt { text-decoration: underline; text-underline-offset: 3px; }
