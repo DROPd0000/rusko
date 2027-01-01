@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RUSKO Lens</title>
+  <meta name="description" content="Point your camera at things and see their names in Russian, English and Spanish.">
+  <meta name="theme-color" content="#111015">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lens">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/lens.css">
+</head>
+<body>
+  <main id="stage">
+    <video id="video" playsinline muted></video>
+    <div id="labels"></div>
+    <div id="intro">
+      <div class="logo">Я👁</div>
+      <h1>RUSKO Lens</h1>
+      <p></p>
+      <div class="intro-btns"><button id="introCam" type="button"></button><button id="introVid" type="button"></button></div>
+    </div>
+    <div id="status" hidden></div>
+    <div id="toast" hidden></div>
+    <button id="clear" type="button" hidden></button>
+  </main>
+  <nav id="bar">
+    <button id="cam" type="button"><span class="ic">📷</span><span class="cap"></span></button>
+    <button id="vid" type="button"><span class="ic">🎞️</span><span class="cap"></span></button>
+    <button id="freeze" type="button"><span class="ic">⏸</span><span class="cap"></span></button>
+    <button id="identify" type="button" class="primary"><span class="ic">✨</span><span class="cap"></span></button>
+    <button id="gear" type="button"><span class="ic">⚙️</span><span class="cap"></span></button>
+  </nav>
+  <input id="file" type="file" accept="video/*" hidden>
+  <dialog id="settings"><div class="body"></div><button class="done" type="button"></button></dialog>
+  <noscript>RUSKO Lens needs JavaScript.</noscript>
+  <script src="js/words.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/pronounce.js"></script>
+  <script src="js/mac.js"></script>
+  <script src="js/lens.js"></script>
+</body>
+</html>

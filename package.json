@@ -1,0 +1,8 @@
+{
+  "name": "rusko",
+  "private": true,
+  "description": "RUSKO (learn Russian) and RUSKO Lens. Static site plus Vercel functions in api/.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
+  }
+}
