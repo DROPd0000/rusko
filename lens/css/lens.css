@@ -4,6 +4,7 @@
   --ru: #ff8f85; --en: #8fb0ff; --es: #ffd36b;
   color-scheme: dark;
 }
+[hidden] { display: none !important; } /* otherwise a display rule below (like #intro's) keeps hidden things visible */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
 body { font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
