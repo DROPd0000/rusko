@@ -1,7 +1,7 @@
 // Offline support for RUSKO Lens. Bump VERSION when you change files so phones pick up the update.
 // The live-label model comes from a CDN and is kept by the browser's own cache, not here.
-const VERSION = 'lens-v3';
-const FILES = ['./', 'index.html', 'css/lens.css', 'js/words.js', 'js/speech.js', 'js/pronounce.js', 'js/mac.js', 'js/lens.js',
+const VERSION = 'lens-v4';
+const FILES = ['./', 'index.html', 'css/lens.css', 'js/words.js', 'js/speech.js', 'js/pronounce.js', 'js/mac.js', 'js/detector.js', 'js/lens.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

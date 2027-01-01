@@ -12,7 +12,7 @@ const UI = {
   en: {
     intro: 'Point your camera at things, or play a video, and see their names in Russian, English and Spanish. Tap a word to hear it.',
     camera: 'Camera', video: 'Video', freeze: 'Freeze', play: 'Play', identify: 'Identify all', settings: 'Settings',
-    loading: 'Loading live labels…', ready: 'Live labels on', modelErr: 'Live labels need internet the first time. “Identify all” still works online.',
+    loading: 'Loading live labels…', preparing: 'Preparing live labels… (you can already use the camera)', ready: 'Live labels on', modelErr: 'Live labels need internet the first time. “Identify all” still works online.',
     camErr: 'Couldn\'t open the camera. Allow camera access for this site (it must be opened over https).',
     noFrame: 'Start the camera or a video first.', asking: 'Looking at everything…', none: 'Nothing recognised. Try another angle.',
     needPass: 'Enter the passcode in Settings to use “Identify all”.', badPass: 'Wrong passcode. Check it in Settings.',
@@ -29,7 +29,7 @@ const UI = {
   es: {
     intro: 'Apunta la cámara a las cosas, o pon un vídeo, y verás sus nombres en ruso, inglés y español. Toca una palabra para oírla.',
     camera: 'Cámara', video: 'Vídeo', freeze: 'Pausa', play: 'Seguir', identify: 'Identificar todo', settings: 'Ajustes',
-    loading: 'Cargando etiquetas…', ready: 'Etiquetas en vivo', modelErr: 'Las etiquetas en vivo necesitan internet la primera vez. “Identificar todo” funciona con conexión.',
+    loading: 'Cargando etiquetas…', preparing: 'Preparando etiquetas… (ya puedes usar la cámara)', ready: 'Etiquetas en vivo', modelErr: 'Las etiquetas en vivo necesitan internet la primera vez. “Identificar todo” funciona con conexión.',
     camErr: 'No se pudo abrir la cámara. Permite el acceso a la cámara para este sitio (debe abrirse con https).',
     noFrame: 'Primero abre la cámara o un vídeo.', asking: 'Mirando todo…', none: 'No reconozco nada. Prueba otro ángulo.',
     needPass: 'Escribe la clave en Ajustes para usar “Identificar todo”.', badPass: 'Clave incorrecta. Revísala en Ajustes.',
@@ -153,7 +153,9 @@ function clearTracks() { for (const t of tracks) t.el.remove(); tracks = []; }
 async function loop() {
   try {
     if (model && !video.paused && !video.ended && video.readyState >= 2 && !document.hidden && !aiObjs.length) {
-      updateTracks(await model.detect(video, 8, 0.55));
+      const src = video.srcObject || video.src, preds = await model.detect(video);
+      // ignore the answer if the picture was frozen or changed meanwhile
+      if (!video.paused && !aiObjs.length && src === (video.srcObject || video.src)) updateTracks(preds);
     }
   } catch (e) { console.warn(e); }
   setTimeout(loop, 220);
@@ -162,13 +164,48 @@ async function loop() {
 function loadScript(src) {
   return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
 }
-async function loadModel() {
+// The model in a background worker. Resolves to { detect(video) } once it's ready.
+function workerModel() {
+  return new Promise((ok, fail) => {
+    const w = new Worker('js/detector.js'), waiting = new Map();
+    const c = document.createElement('canvas'); c.width = c.height = 300;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    let id = 0;
+    const detect = v => new Promise(done => {
+      const sx = v.videoWidth / 300, sy = v.videoHeight / 300;
+      ctx.drawImage(v, 0, 0, 300, 300);
+      const px = ctx.getImageData(0, 0, 300, 300).data.buffer;
+      waiting.set(++id, preds => done(preds.map(p => ({ ...p, bbox: [p.bbox[0] * sx, p.bbox[1] * sy, p.bbox[2] * sx, p.bbox[3] * sy] }))));
+      w.postMessage({ id, px }, [px]);
+    });
+    w.onerror = e => { w.terminate(); fail(new Error(e.message || 'worker failed')); };
+    w.onmessage = ({ data: d }) => {
+      if (d.progress != null) setStatus(d.progress < 97 ? `${T.loading} ${d.progress}%` : T.preparing);
+      else if (d.ready) ok({ detect });
+      else if (d.error) { w.terminate(); fail(new Error(d.error)); }
+      else if (waiting.has(d.id)) { waiting.get(d.id)(d.preds); waiting.delete(d.id); }
+    };
+    w.postMessage({ tfjs: TFJS, coco: COCO });
+  });
+}
+// Older phones can't run it in a worker: load it in the page, but only once the camera or video is showing.
+async function pageModel() {
+  while (!mode) await new Promise(r => setTimeout(r, 300));
   setStatus(T.loading);
+  await loadScript(TFJS); await loadScript(COCO);
+  const m = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
+  return { detect: v => m.detect(v, 8, 0.55) };
+}
+let loadingModel = false;
+async function loadModel() {
+  if (model || loadingModel) return;
+  loadingModel = true; setStatus(T.loading);
   try {
-    await loadScript(TFJS); await loadScript(COCO);
-    model = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
+    try { model = await workerModel(); }
+    catch (e) { console.warn('worker', e); setStatus(''); model = await pageModel(); }
     setStatus(T.ready); setTimeout(() => { if (statusEl.textContent === T.ready) setStatus(''); }, 2500);
   } catch (e) { console.warn(e); setStatus(''); toast(T.modelErr, 6000); }
+  finally { loadingModel = false; }
 }
 
 // ---------- Sources ----------
@@ -196,7 +233,7 @@ function startFile(file) {
   video.play().catch(() => {});
   started();
 }
-function started() { $('#intro').hidden = true; document.body.classList.add('running'); syncFreeze(); }
+function started() { loadModel(); /* tries again if it failed before */ $('#intro').hidden = true; document.body.classList.add('running'); syncFreeze(); }
 
 function syncFreeze() {
   const paused = !mode || video.paused;
