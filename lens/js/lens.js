@@ -14,6 +14,8 @@ const UI = {
     camera: 'Camera', video: 'Video', freeze: 'Freeze', play: 'Play', identify: 'Identify all', settings: 'Settings',
     loading: 'Loading live labels…', preparing: 'Preparing live labels… (you can already use the camera)', ready: 'Live labels on', modelErr: 'Live labels need internet the first time. “Identify all” still works online.',
     camErr: 'Couldn\'t open the camera. Allow camera access for this site (it must be opened over https).',
+    opening: 'Opening the camera…', allow: 'Waiting for the camera. If your phone asks, tap Allow.', noPicture: 'The camera opened but sends no picture. Close other apps that use it, then tap Camera again.',
+    camBusy: 'The camera is busy or unavailable. Close other apps that use it and try again.',
     noFrame: 'Start the camera or a video first.', asking: 'Looking at everything…', none: 'Nothing recognised. Try another angle.',
     needPass: 'Enter the passcode in Settings to use “Identify all”.', badPass: 'Wrong passcode. Check it in Settings.',
     aiErr: 'Couldn\'t identify right now. Try again in a moment.', offline: 'You\'re offline.',
@@ -31,6 +33,8 @@ const UI = {
     camera: 'Cámara', video: 'Vídeo', freeze: 'Pausa', play: 'Seguir', identify: 'Identificar todo', settings: 'Ajustes',
     loading: 'Cargando etiquetas…', preparing: 'Preparando etiquetas… (ya puedes usar la cámara)', ready: 'Etiquetas en vivo', modelErr: 'Las etiquetas en vivo necesitan internet la primera vez. “Identificar todo” funciona con conexión.',
     camErr: 'No se pudo abrir la cámara. Permite el acceso a la cámara para este sitio (debe abrirse con https).',
+    opening: 'Abriendo la cámara…', allow: 'Esperando la cámara. Si el móvil pregunta, toca Permitir.', noPicture: 'La cámara se abrió pero no envía imagen. Cierra otras apps que la usen y toca Cámara otra vez.',
+    camBusy: 'La cámara está ocupada o no disponible. Cierra otras apps que la usen e inténtalo de nuevo.',
     noFrame: 'Primero abre la cámara o un vídeo.', asking: 'Mirando todo…', none: 'No reconozco nada. Prueba otro ángulo.',
     needPass: 'Escribe la clave en Ajustes para usar “Identificar todo”.', badPass: 'Clave incorrecta. Revísala en Ajustes.',
     aiErr: 'Ahora no se pudo identificar. Inténtalo de nuevo en un momento.', offline: 'Sin conexión.',
@@ -212,18 +216,51 @@ async function loadModel() {
 function stopSources() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
-  video.removeAttribute('src'); video.srcObject = null;
+  video.autoplay = false; video.removeAttribute('src'); video.srcObject = null;
   clearTracks(); clearAi();
 }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// Technical details shown with camera errors, so a problem on a phone can be tracked down.
+function camDetails(e) {
+  const t = stream && stream.getVideoTracks()[0];
+  return ' [' + [e && e.name, t ? `track ${t.readyState}${t.muted ? ' muted' : ''}` : 'no track', `video ${video.videoWidth}x${video.videoHeight} r${video.readyState}${video.paused ? ' paused' : ''}`,
+    navigator.standalone ? 'home-screen app' : 'browser'].filter(Boolean).join(', ') + ']';
+}
+async function openCamera() {
+  const back = { facingMode: { ideal: 'environment' } };
+  try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...back, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
+  catch (e) {
+    if (e.name === 'NotAllowedError') throw e;
+    console.warn('camera, trying simpler settings', e);
+    return navigator.mediaDevices.getUserMedia({ audio: false, video: back });
+  }
+}
+function attach(s) {
+  video.controls = false; video.muted = true; video.loop = false; video.autoplay = true;
+  video.srcObject = s;
+  video.play().catch(e => console.warn('play', e)); // not awaited: the checks below decide if it worked
+}
+let openingCam = false;
 async function startCamera() {
+  if (openingCam) return; // a second tap would open a competing stream
+  openingCam = true; stopSources(); mode = null;
+  setStatus(T.opening);
+  const hint = setTimeout(() => setStatus(T.allow), 5000);
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-    stopSources(); stream = s; mode = 'camera';
-    video.controls = false; video.muted = true; video.loop = false; video.srcObject = s;
-    await video.play();
-    started();
-  } catch (e) { console.warn(e); toast(T.camErr, 6000); }
+    const s = await openCamera();
+    clearTimeout(hint); setStatus(T.opening);
+    stream = s; mode = 'camera'; attach(s); started();
+    const shows = async ms => { for (; ms > 0; ms -= 200) { if (video.videoWidth && video.readyState >= 2 && video.currentTime > 0) return true; await wait(200); } return false; };
+    let ok = await shows(4000);
+    if (!ok && stream === s) { video.srcObject = null; attach(s); ok = await shows(4000); } // Safari sometimes needs a second go
+    if (stream !== s) return; // a video was chosen meanwhile
+    setStatus('');
+    if (ok) { toastEl.hidden = true; loadModel(); } // the model starts only now, so it can't hold up the camera
+    else toast(T.noPicture + camDetails(), 0);
+  } catch (e) {
+    console.warn(e); setStatus('');
+    toast((e.name === 'NotAllowedError' || !navigator.mediaDevices ? T.camErr : T.camBusy) + camDetails(e), 0);
+  } finally { clearTimeout(hint); openingCam = false; }
 }
 function startFile(file) {
   if (!file) return;
@@ -231,9 +268,9 @@ function startFile(file) {
   fileUrl = URL.createObjectURL(file);
   video.srcObject = null; video.src = fileUrl; video.muted = false; video.loop = true; video.controls = true;
   video.play().catch(() => {});
-  started();
+  started(); loadModel();
 }
-function started() { loadModel(); /* tries again if it failed before */ $('#intro').hidden = true; document.body.classList.add('running'); syncFreeze(); }
+function started() { $('#intro').hidden = true; document.body.classList.add('running'); syncFreeze(); }
 
 function syncFreeze() {
   const paused = !mode || video.paused;
@@ -381,7 +418,6 @@ function init() {
   addEventListener('resize', renderAll);
 
   Speech.init();
-  loadModel();
   loop();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
